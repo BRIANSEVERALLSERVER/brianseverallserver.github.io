@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BRIANSEVERALL SOLUTIONS | Receipt Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  * { font-family: "Poppins", sans-serif; box-sizing: border-box; }
+  body {
+    background: #f4f6f9;
+    color: #04191a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px;
+  }
+  h1 { color: #0f5132; margin-bottom: 20px; }
+  form {
+    background: #fff;
+    border: 2px solid #0f5132;
+    border-radius: 10px;
+    padding: 25px 30px;
+    width: 380px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.1);
+  }
+  label {
+    font-weight: 600;
+    font-size: 14px;
+    margin-top: 10px;
+    display: block;
+  }
+  input, select {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    margin-top: 4px;
+    margin-bottom: 12px;
+  }
+  button {
+    width: 100%;
+    padding: 12px;
+    background: #0f5132;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+  button:hover { background: #198754; }
+  #mpesaCodeContainer { display: none; }
+</style>
+</head>
+<body>
+
+<h1>BRIANSEVERALL SOLUTIONS</h1>
+<form id="receiptForm">
+  <label>Customer Name</label>
+  <input type="text" id="customer" placeholder="Enter customer name" required />
+
+  <label>Service Provided</label>
+  <input type="text" id="service" placeholder="e.g. Computer Repair" required />
+
+  <label>Amount (Ksh)</label>
+  <input type="number" id="amount" placeholder="0.00" min="0" required />
+
+  <label>Payment Method</label>
+  <select id="payment" required>
+    <option value="">Select Payment Type</option>
+    <option value="Cash">Cash</option>
+    <option value="M-Pesa">M-Pesa</option>
+  </select>
+
+  <div id="mpesaCodeContainer">
+    <label>M-Pesa Transaction Code</label>
+    <input type="text" id="mpesaCode" placeholder="e.g. QWE12345XY" maxlength="15" />
+  </div>
+
+  <label>Served By</label>
+  <select id="servedBy" required>
+    <option value="">Select Staff</option>
+    <option value="Brian Bett - System Admin">Brian Bett - System Admin</option>
+    <option value="Mercy Bett - Senior Accountant">Mercy Bett - Senior Accountant</option>
+  </select>
+
+  <button type="submit">Generate PDF Receipt</button>
+</form>
+
+<script>
+const { jsPDF } = window.jspdf;
+
+// ✅ Replace these with your real Base64 logo & stamp
+const logoBase64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD...";  
+const stampBase64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA...";  
+
+// Show/hide M-Pesa code input
+const paymentSelect = document.getElementById("payment");
+const mpesaContainer = document.getElementById("mpesaCodeContainer");
+paymentSelect.addEventListener("change", () => {
+  if (paymentSelect.value === "M-Pesa") {
+    mpesaContainer.style.display = "block";
+    document.getElementById("mpesaCode").required = true;
+  } else {
+    mpesaContainer.style.display = "none";
+    document.getElementById("mpesaCode").required = false;
+  }
+});
+
+document.getElementById("receiptForm").addEventListener("submit", async function(e) {
+  e.preventDefault();
+
+  const customer = document.getElementById("customer").value.trim();
+  const service = document.getElementById("service").value.trim();
+  const amount = parseFloat(document.getElementById("amount").value || 0).toFixed(2);
+  const payment = paymentSelect.value;
+  const mpesaCode = document.getElementById("mpesaCode").value.trim();
+  const servedBy = document.getElementById("servedBy").value;
+  const date = new Date().toLocaleString();
+  const receiptNumber = "BS-" + Date.now().toString().slice(-6);
+
+  const doc = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a5"
+  });
+
+  const green = [15, 81, 50];
+  doc.setDrawColor(...green);
+  doc.setLineWidth(1);
+  doc.rect(10, 10, 130, 187); // Border
+
+  // 🔰 Header
+  try {
+    doc.addImage(logoBase64, "JPEG", 47, 12, 46, 25);
+  } catch {}
+  doc.setTextColor(...green);
+  doc.setFontSize(16);
+  doc.text("BRIANSEVERALL SOLUTIONS", 75, 43, { align: "center" });
+  doc.setFontSize(9);
+  doc.text("Email: brianseverallsolutions@gmail.com | Tel: 0754415514", 75, 48, { align: "center" });
+  doc.setFontSize(10);
+  doc.text("Official Business Receipt", 75, 53, { align: "center" });
+  doc.line(20, 56, 120, 56);
+
+  // 🧾 Body
+  doc.setTextColor(0, 0, 0);
+  doc.setFontSize(11);
+  doc.text(`Receipt No: ${receiptNumber}`, 20, 63);
+
+  let y = 73;
+  const gap = 10;
+  doc.text(`Date: ${date}`, 20, y); y += gap;
+  doc.text(`Customer: ${customer}`, 20, y); y += gap;
+  doc.text(`Service: ${service}`, 20, y); y += gap;
+  doc.text(`Payment: ${payment}`, 20, y); y += gap;
+  if (payment === "M-Pesa" && mpesaCode) {
+    doc.text(`M-Pesa Code: ${mpesaCode}`, 20, y); y += gap;
+  }
+  doc.text(`Served By: ${servedBy}`, 20, y); y += gap + 3;
+
+  // 💰 Amount box
+  doc.setDrawColor(...green);
+  doc.setFillColor(225, 250, 230);
+  doc.rect(20, y, 100, 15, "FD");
+  doc.setTextColor(...green);
+  doc.setFontSize(13);
+  doc.text(`Total Amount: Ksh ${amount}`, 70, y + 10, { align: "center" });
+  y += 25;
+
+  // 🕹 Stamp
+  try {
+    doc.addImage(stampBase64, "JPEG", 45, y, 50, 50);
+  } catch {}
+
+  // ✳️ Footer separator
+  doc.setDrawColor(...green);
+  doc.line(20, 165, 120, 165);
+
+  // 📝 Footer text
+  doc.setTextColor(100);
+  doc.setFontSize(9);
+  doc.text("Thank you for choosing BRIANSEVERALL SOLUTIONS.", 75, 172, { align: "center" });
+  doc.text("We appreciate your business!", 75, 177, { align: "center" });
+  doc.text("For inquiries, support, or more services,", 75, 182, { align: "center" });
+  doc.text("visit https://brianseverall.github.io or call us directly.", 75, 187, { align: "center" });
+  doc.text("Karibu tena!", 75, 192, { align: "center" });
+
+  // Save PDF
+  doc.save(`Receipt_${receiptNumber}.pdf`);
+});
+</script>
+
+</body>
+</html>
