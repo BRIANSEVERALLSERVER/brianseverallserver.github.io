@@ -63,8 +63,11 @@
   <label>Service Provided</label>
   <input type="text" id="service" placeholder="e.g. Computer Repair" required />
 
-  <label>Amount (Ksh)</label>
-  <input type="number" id="amount" placeholder="0.00" min="0" required />
+  <label>Total Amount Due (Ksh)</label>
+  <input type="number" id="totalAmount" placeholder="e.g. 5000" min="0" required />
+
+  <label>Amount Paid (Ksh)</label>
+  <input type="number" id="amountPaid" placeholder="e.g. 3000" min="0" required />
 
   <label>Payment Method</label>
   <select id="payment" required>
@@ -91,21 +94,15 @@
 <script>
 const { jsPDF } = window.jspdf;
 
-// ✅ Replace these with your real Base64 logo & stamp
-const logoBase64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD...";  
-const stampBase64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA...";  
+// ✅ Add your Base64 logo & stamp images here
+const logoBase64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD...";
+const stampBase64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA...";
 
 // Show/hide M-Pesa code input
 const paymentSelect = document.getElementById("payment");
 const mpesaContainer = document.getElementById("mpesaCodeContainer");
 paymentSelect.addEventListener("change", () => {
-  if (paymentSelect.value === "M-Pesa") {
-    mpesaContainer.style.display = "block";
-    document.getElementById("mpesaCode").required = true;
-  } else {
-    mpesaContainer.style.display = "none";
-    document.getElementById("mpesaCode").required = false;
-  }
+  mpesaContainer.style.display = paymentSelect.value === "M-Pesa" ? "block" : "none";
 });
 
 document.getElementById("receiptForm").addEventListener("submit", async function(e) {
@@ -113,7 +110,9 @@ document.getElementById("receiptForm").addEventListener("submit", async function
 
   const customer = document.getElementById("customer").value.trim();
   const service = document.getElementById("service").value.trim();
-  const amount = parseFloat(document.getElementById("amount").value || 0).toFixed(2);
+  const totalAmount = parseFloat(document.getElementById("totalAmount").value || 0);
+  const amountPaid = parseFloat(document.getElementById("amountPaid").value || 0);
+  const arrears = totalAmount - amountPaid;
   const payment = paymentSelect.value;
   const mpesaCode = document.getElementById("mpesaCode").value.trim();
   const servedBy = document.getElementById("servedBy").value;
@@ -132,9 +131,7 @@ document.getElementById("receiptForm").addEventListener("submit", async function
   doc.rect(10, 10, 130, 187); // Border
 
   // 🔰 Header
-  try {
-    doc.addImage(logoBase64, "JPEG", 47, 12, 46, 25);
-  } catch {}
+  try { doc.addImage(logoBase64, "JPEG", 47, 12, 46, 25); } catch {}
   doc.setTextColor(...green);
   doc.setFontSize(16);
   doc.text("BRIANSEVERALL SOLUTIONS", 75, 43, { align: "center" });
@@ -163,16 +160,22 @@ document.getElementById("receiptForm").addEventListener("submit", async function
   // 💰 Amount box
   doc.setDrawColor(...green);
   doc.setFillColor(225, 250, 230);
-  doc.rect(20, y, 100, 15, "FD");
+  doc.rect(20, y, 100, 30, "FD");
   doc.setTextColor(...green);
-  doc.setFontSize(13);
-  doc.text(`Total Amount: Ksh ${amount}`, 70, y + 10, { align: "center" });
-  y += 25;
+  doc.setFontSize(12);
+  doc.text(`Total Due: Ksh ${totalAmount.toFixed(2)}`, 70, y + 8, { align: "center" });
+  doc.text(`Amount Paid: Ksh ${amountPaid.toFixed(2)}`, 70, y + 15, { align: "center" });
+
+  if (arrears > 0) {
+    doc.text(`Arrears: Ksh ${arrears.toFixed(2)}`, 70, y + 22, { align: "center" });
+  } else {
+    doc.text("Status: FULLY PAID ✅", 70, y + 22, { align: "center" });
+  }
+
+  y += 40;
 
   // 🕹 Stamp
-  try {
-    doc.addImage(stampBase64, "JPEG", 45, y, 50, 50);
-  } catch {}
+  try { doc.addImage(stampBase64, "JPEG", 45, y, 50, 50); } catch {}
 
   // ✳️ Footer separator
   doc.setDrawColor(...green);
